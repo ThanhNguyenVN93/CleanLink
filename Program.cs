@@ -73,7 +73,17 @@ namespace CleanLink
 
         private void btnPasteOpen_Click(object sender, EventArgs e)
         {
-            string text = Clipboard.GetText();
+            string text;
+            try
+            {
+                text = Clipboard.GetText();
+            }
+            catch (Exception ex)
+            {
+                lblStatus.ForeColor = Color.Firebrick;
+                lblStatus.Text = "Không đọc được Clipboard: " + ex.Message;
+                return;
+            }
             txtUrl.Text = text;
             CleanAndOpen(text);
         }
@@ -176,6 +186,13 @@ namespace CleanLink
 
             try
             {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | (SecurityProtocolType)768 | SecurityProtocolType.Tls;
+                }
+                catch
+                {
+                }
                 HttpWebRequest req = (HttpWebRequest)WebRequest.Create(uri);
                 req.Method = "HEAD";
                 req.Timeout = 4000;
@@ -195,17 +212,19 @@ namespace CleanLink
             }
             catch (WebException ex)
             {
-                HttpWebResponse resp = ex.Response as HttpWebResponse;
-                if (resp != null)
+                using (HttpWebResponse resp = ex.Response as HttpWebResponse)
                 {
-                    int code = (int)resp.StatusCode;
-                    if (code == 404 || code == 410)
+                    if (resp != null)
                     {
-                        error = "Link không tồn tại (HTTP " + code + ").";
-                        return false;
+                        int code = (int)resp.StatusCode;
+                        if (code == 404 || code == 410)
+                        {
+                            error = "Link không tồn tại (HTTP " + code + ").";
+                            return false;
+                        }
+                        // 401, 403, 405, etc. mean the server is alive
+                        return true;
                     }
-                    // 401, 403, 405, etc. mean the server is alive
-                    return true;
                 }
 
                 error = "Trang web không phản hồi (die/timeout).";
